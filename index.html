@@ -1,0 +1,3060 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NanimeX - Anime Streaming</title>
+    
+    <!-- Firebase SDK -->
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-analytics.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, addDoc, getDocs, query, orderBy, serverTimestamp, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
+
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyBv6TppOKAqvLoLaSa3t1tDT8hS2zhtD10",
+            authDomain: "nanimekusen.firebaseapp.com",
+            projectId: "nanimekusen",
+            storageBucket: "nanimekusen.firebasestorage.app",
+            messagingSenderId: "430093322287",
+            appId: "1:430093322287:web:4b27d213cff4df293a9eda",
+            measurementId: "G-KYP21GZ2X1"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const storage = getStorage(app);
+        const googleProvider = new GoogleAuthProvider();
+
+        // Make Firebase available globally
+        window.firebaseApp = app;
+        window.firebaseAuth = auth;
+        window.firebaseDb = db;
+        window.firebaseStorage = storage;
+        window.googleProvider = googleProvider;
+        window.firebaseSignInWithPopup = signInWithPopup;
+        window.firebaseOnAuthStateChanged = onAuthStateChanged;
+        window.firebaseSignOut = signOut;
+        window.firebaseDoc = doc;
+        window.firebaseSetDoc = setDoc;
+        window.firebaseGetDoc = getDoc;
+        window.firebaseUpdateDoc = updateDoc;
+        window.firebaseCollection = collection;
+        window.firebaseAddDoc = addDoc;
+        window.firebaseGetDocs = getDocs;
+        window.firebaseQuery = query;
+        window.firebaseOrderBy = orderBy;
+        window.firebaseServerTimestamp = serverTimestamp;
+        window.firebaseWhere = where;
+        window.firebaseRef = ref;
+        window.firebaseUploadBytes = uploadBytes;
+        window.firebaseGetDownloadURL = getDownloadURL;
+    </script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        
+        :root {
+            --ios-bg: #000000;
+            --ios-card: #1c1c1e;
+            --ios-surface: #2c2c2e;
+            --ios-blue: #0a84ff;
+            --ios-green: #30d158;
+            --ios-red: #ff453a;
+            --ios-orange: #ff9f0a;
+            --ios-purple: #bf5af2;
+            --ios-pink: #ff375f;
+            --ios-gray: #8e8e93;
+            --ios-light-gray: #48484a;
+        }
+        
+        body {
+            background: var(--ios-bg);
+            color: white;
+            overflow-x: hidden;
+            padding-bottom: 80px;
+        }
+        
+        /* Splash Screen iPhone Style */
+        #splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: black;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            transition: opacity 0.5s ease;
+        }
+        
+        .hello-text {
+            font-size: 48px;
+            font-weight: 300;
+            opacity: 0;
+            animation: fadeInOut 2s ease-in-out forwards;
+            background: linear-gradient(45deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1.1); }
+        }
+        
+        .loading-bar {
+            width: 200px;
+            height: 4px;
+            background: #333;
+            border-radius: 2px;
+            margin-top: 30px;
+            overflow: hidden;
+            opacity: 0;
+            animation: showLoading 0.5s 1.5s forwards;
+        }
+        
+        .loading-progress {
+            height: 100%;
+            background: linear-gradient(90deg, var(--ios-blue), var(--ios-purple));
+            width: 0%;
+            animation: loadProgress 1s 1.5s ease-out forwards;
+        }
+        
+        @keyframes showLoading { to { opacity: 1; } }
+        @keyframes loadProgress { to { width: 100%; } }
+        
+        /* Auth Pages */
+        .auth-container {
+            display: none;
+            min-height: 100vh;
+            background: linear-gradient(180deg, #000 0%, #1a1a2e 100%);
+            padding: 20px;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        .auth-container.active {
+            display: flex;
+        }
+        
+        .auth-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .auth-header h1 {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .auth-tabs {
+            display: flex;
+            background: var(--ios-surface);
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 30px;
+        }
+        
+        .auth-tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: var(--ios-gray);
+        }
+        
+        .auth-tab.active {
+            background: var(--ios-blue);
+            color: white;
+        }
+        
+        .auth-form {
+            display: none;
+        }
+        
+        .auth-form.active {
+            display: block;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: var(--ios-gray);
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        
+        .ios-input {
+            width: 100%;
+            padding: 16px;
+            background: var(--ios-surface);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s;
+        }
+        
+        .ios-input:focus {
+            background: var(--ios-light-gray);
+            box-shadow: 0 0 0 2px var(--ios-blue);
+        }
+        
+        .ios-button {
+            width: 100%;
+            padding: 16px;
+            background: var(--ios-blue);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 17px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+        
+        .ios-button:active {
+            transform: scale(0.98);
+            opacity: 0.8;
+        }
+        
+        .ios-button.secondary {
+            background: var(--ios-surface);
+        }
+        
+        .ios-button.google {
+            background: white;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .google-icon {
+            width: 20px;
+            height: 20px;
+        }
+        
+        .owner-code {
+            display: none;
+        }
+        
+        .owner-code.show {
+            display: block;
+        }
+        
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 25px 0;
+            color: var(--ios-gray);
+            font-size: 13px;
+        }
+        
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--ios-surface);
+            margin: 0 10px;
+        }
+        
+        /* Main App */
+        #main-app {
+            display: none;
+            min-height: 100vh;
+        }
+        
+        #main-app.active {
+            display: block;
+        }
+        
+        /* Header */
+        .app-header {
+            position: sticky;
+            top: 0;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            border-bottom: 1px solid var(--ios-surface);
+        }
+        
+        .profile-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            cursor: pointer;
+            overflow: hidden;
+            border: 2px solid var(--ios-surface);
+        }
+        
+        .profile-btn img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .search-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--ios-surface);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+        }
+        
+        /* Content Pages */
+        .page {
+            display: none;
+            padding: 20px;
+            padding-bottom: 100px;
+        }
+        
+        .page.active {
+            display: block;
+        }
+        
+        /* Home Page */
+        .event-banner {
+            width: 100%;
+            height: 180px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 20px;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            animation: pulse 3s infinite;
+            cursor: pointer;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+        
+        .event-content {
+            text-align: center;
+            z-index: 2;
+            padding: 20px;
+        }
+        
+        .event-title {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        
+        .section-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .see-all {
+            font-size: 15px;
+            color: var(--ios-blue);
+            font-weight: 600;
+        }
+        
+        .anime-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        
+        .anime-card {
+            background: var(--ios-card);
+            border-radius: 16px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.3s;
+            position: relative;
+        }
+        
+        .anime-card:active {
+            transform: scale(0.95);
+        }
+        
+        .anime-poster {
+            width: 100%;
+            aspect-ratio: 3/4;
+            object-fit: cover;
+            background: var(--ios-surface);
+        }
+        
+        .anime-info {
+            padding: 12px;
+        }
+        
+        .anime-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .anime-meta {
+            font-size: 12px;
+            color: var(--ios-gray);
+        }
+        
+        .episode-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.8);
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        /* Anime Detail Page */
+        .anime-detail-header {
+            position: relative;
+            margin: -20px -20px 20px;
+        }
+        
+        .detail-poster {
+            width: 100%;
+            height: 400px;
+            object-fit: cover;
+            mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+        }
+        
+        .detail-content {
+            margin-top: -100px;
+            position: relative;
+            z-index: 2;
+            padding: 0 20px;
+        }
+        
+        .detail-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        
+        .detail-meta {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .meta-tag {
+            background: var(--ios-surface);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            color: var(--ios-gray);
+        }
+        
+        .detail-synopsis {
+            color: var(--ios-gray);
+            line-height: 1.6;
+            margin-bottom: 25px;
+            font-size: 15px;
+        }
+        
+        .episodes-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .episode-item {
+            background: var(--ios-card);
+            padding: 16px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .episode-item:active {
+            background: var(--ios-surface);
+        }
+        
+        .episode-number {
+            font-weight: 600;
+            font-size: 16px;
+        }
+        
+        .episode-duration {
+            font-size: 13px;
+            color: var(--ios-gray);
+        }
+        
+        /* Watch Page */
+        .video-container {
+            position: relative;
+            width: 100%;
+            background: black;
+            border-radius: 16px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        
+        video {
+            width: 100%;
+            aspect-ratio: 16/9;
+            display: block;
+        }
+        
+        /* Comments Section */
+        .comments-section {
+            background: var(--ios-card);
+            border-radius: 20px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .comment-input-area {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .comment-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--ios-surface);
+            flex-shrink: 0;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+        
+        .comment-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .comment-input-wrapper {
+            flex: 1;
+            background: var(--ios-surface);
+            border-radius: 20px;
+            padding: 10px 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .comment-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            outline: none;
+            font-size: 15px;
+        }
+        
+        .comment-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .comment-action-btn {
+            background: transparent;
+            border: none;
+            color: var(--ios-gray);
+            cursor: pointer;
+            font-size: 20px;
+            padding: 5px;
+        }
+        
+        .comment-item {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--ios-surface);
+        }
+        
+        .comment-content {
+            flex: 1;
+        }
+        
+        .comment-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        
+        .comment-author {
+            font-weight: 600;
+            font-size: 15px;
+        }
+        
+        .badge-icon {
+            font-size: 14px;
+        }
+        
+        .comment-text {
+            color: #e0e0e0;
+            line-height: 1.5;
+            margin-bottom: 8px;
+            font-size: 15px;
+        }
+        
+        .comment-image {
+            max-width: 200px;
+            max-height: 200px;
+            border-radius: 12px;
+            margin-top: 8px;
+            object-fit: cover;
+        }
+        
+        .comment-footer {
+            display: flex;
+            gap: 15px;
+            font-size: 13px;
+            color: var(--ios-gray);
+        }
+        
+        .comment-like, .comment-reply {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .comment-like.liked {
+            color: var(--ios-red);
+        }
+        
+        /* Profile Page */
+        .profile-header {
+            text-align: center;
+            padding: 40px 20px;
+            background: linear-gradient(180deg, var(--ios-card) 0%, transparent 100%);
+            margin: -20px -20px 20px;
+        }
+        
+        .profile-avatar-large {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            font-weight: 700;
+            position: relative;
+            overflow: hidden;
+            border: 4px solid var(--ios-surface);
+        }
+        
+        .profile-avatar-large img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .profile-name {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .profile-level {
+            color: var(--ios-blue);
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+        
+        .profile-stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--ios-blue);
+        }
+        
+        .stat-label {
+            font-size: 13px;
+            color: var(--ios-gray);
+            margin-top: 4px;
+        }
+        
+        .xp-bar {
+            width: 200px;
+            height: 6px;
+            background: var(--ios-surface);
+            border-radius: 3px;
+            margin: 15px auto;
+            overflow: hidden;
+        }
+        
+        .xp-progress {
+            height: 100%;
+            background: linear-gradient(90deg, var(--ios-blue), var(--ios-purple));
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+        
+        .bank-balance {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            padding: 20px;
+            border-radius: 16px;
+            margin-bottom: 25px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .bank-balance::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+        }
+        
+        .balance-label {
+            font-size: 13px;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 5px;
+        }
+        
+        .balance-amount {
+            font-size: 32px;
+            font-weight: 700;
+        }
+        
+        .history-section {
+            background: var(--ios-card);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .history-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .history-item {
+            aspect-ratio: 3/4;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+        }
+        
+        .history-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .history-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.8));
+            padding: 10px 5px 5px;
+            font-size: 11px;
+            text-align: center;
+        }
+        
+        /* Settings Page */
+        .settings-group {
+            background: var(--ios-card);
+            border-radius: 12px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        
+        .settings-item {
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--ios-surface);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .settings-item:last-child {
+            border-bottom: none;
+        }
+        
+        .settings-item:active {
+            background: var(--ios-surface);
+        }
+        
+        .settings-item-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .settings-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+        
+        .settings-icon.blue { background: rgba(10,132,255,0.2); color: var(--ios-blue); }
+        .settings-icon.green { background: rgba(48,209,88,0.2); color: var(--ios-green); }
+        .settings-icon.orange { background: rgba(255,159,10,0.2); color: var(--ios-orange); }
+        .settings-icon.red { background: rgba(255,69,58,0.2); color: var(--ios-red); }
+        .settings-icon.purple { background: rgba(191,90,242,0.2); color: var(--ios-purple); }
+        
+        .settings-label {
+            font-size: 16px;
+        }
+        
+        .settings-value {
+            color: var(--ios-gray);
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .chevron {
+            color: var(--ios-gray);
+            font-size: 14px;
+        }
+        
+        /* Store Page */
+        .store-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        
+        .store-item {
+            background: var(--ios-card);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.3s;
+            border: 2px solid transparent;
+        }
+        
+        .store-item:active {
+            transform: scale(0.95);
+        }
+        
+        .store-item.owned {
+            border-color: var(--ios-green);
+        }
+        
+        .store-item.vip {
+            background: linear-gradient(135deg, rgba(255,215,0,0.1) 0%, rgba(255,215,0,0.05) 100%);
+            border: 2px solid gold;
+        }
+        
+        .item-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        
+        .item-name {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .item-price {
+            color: var(--ios-orange);
+            font-weight: 700;
+            font-size: 18px;
+        }
+        
+        .item-owned {
+            color: var(--ios-green);
+            font-size: 13px;
+            font-weight: 600;
+        }
+        
+        .badge-preview {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 10px;
+        }
+        
+        .badge-sepuh {
+            background: linear-gradient(90deg, #ff0000, #ff00ff, #ffa500);
+            animation: rgbShift 3s infinite;
+        }
+        
+        .badge-raja {
+            background: linear-gradient(90deg, #ffd700, #c0c0c0, #800080);
+        }
+        
+        .badge-pejabat {
+            background: linear-gradient(90deg, #ffa500, #00ff00, #ff69b4);
+        }
+        
+        .badge-prince {
+            background: linear-gradient(90deg, #ff0000, #00ff00, #0000ff);
+            animation: rgbShift 2s infinite;
+        }
+        
+        @keyframes rgbShift {
+            0% { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+        
+        /* Search Page */
+        .search-container {
+            padding: 20px;
+        }
+        
+        .search-input-wrapper {
+            background: var(--ios-surface);
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .search-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 17px;
+            outline: none;
+        }
+        
+        .search-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .search-tab {
+            padding: 8px 16px;
+            background: var(--ios-surface);
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .search-tab.active {
+            background: var(--ios-blue);
+        }
+        
+        .search-results {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .result-item {
+            background: var(--ios-card);
+            border-radius: 16px;
+            padding: 15px;
+            display: flex;
+            gap: 15px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .result-item:active {
+            transform: scale(0.98);
+        }
+        
+        .result-image {
+            width: 80px;
+            height: 100px;
+            border-radius: 12px;
+            object-fit: cover;
+            background: var(--ios-surface);
+        }
+        
+        .result-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        .result-title {
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+        
+        .result-meta {
+            font-size: 13px;
+            color: var(--ios-gray);
+        }
+        
+        /* Feed Page */
+        .feed-item {
+            background: var(--ios-card);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .feed-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .feed-author {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .feed-avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: var(--ios-surface);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+        
+        .feed-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .feed-name {
+            font-weight: 600;
+        }
+        
+        .feed-time {
+            font-size: 13px;
+            color: var(--ios-gray);
+        }
+        
+        .feed-content {
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+        
+        .feed-image {
+            width: 100%;
+            border-radius: 16px;
+            margin-bottom: 15px;
+            max-height: 400px;
+            object-fit: cover;
+        }
+        
+        .feed-actions {
+            display: flex;
+            gap: 20px;
+            padding-top: 15px;
+            border-top: 1px solid var(--ios-surface);
+        }
+        
+        .feed-action {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--ios-gray);
+            cursor: pointer;
+            font-size: 15px;
+        }
+        
+        .feed-action.active {
+            color: var(--ios-red);
+        }
+        
+        /* Owner Panel */
+        .owner-panel {
+            background: linear-gradient(135deg, rgba(255,215,0,0.1) 0%, rgba(255,215,0,0.05) 100%);
+            border: 2px solid gold;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .owner-title {
+            color: gold;
+            font-weight: 700;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .upload-form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .episode-list-editor {
+            background: var(--ios-surface);
+            border-radius: 12px;
+            padding: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .episode-input-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        
+        .add-episode-btn {
+            background: var(--ios-green);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        
+        /* Bottom Navigation - iOS Style */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid var(--ios-surface);
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0 30px;
+            z-index: 1000;
+        }
+        
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 20px;
+            cursor: pointer;
+            color: var(--ios-gray);
+            transition: all 0.3s;
+            text-decoration: none;
+        }
+        
+        .nav-item.active {
+            color: var(--ios-blue);
+        }
+        
+        .nav-icon {
+            font-size: 24px;
+            transition: transform 0.3s;
+        }
+        
+        .nav-item.active .nav-icon {
+            transform: translateY(-2px);
+        }
+        
+        .nav-label {
+            font-size: 11px;
+            font-weight: 500;
+        }
+        
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 2000;
+            justify-content: center;
+            align-items: flex-end;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: var(--ios-card);
+            width: 100%;
+            max-height: 90vh;
+            border-radius: 24px 24px 0 0;
+            padding: 20px;
+            animation: slideUp 0.3s ease;
+            overflow-y: auto;
+        }
+        
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .modal-title {
+            font-size: 20px;
+            font-weight: 700;
+        }
+        
+        .modal-close {
+            background: var(--ios-surface);
+            border: none;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+        }
+        
+        /* Mini Player */
+        .mini-player {
+            position: fixed;
+            bottom: 90px;
+            right: 20px;
+            width: 160px;
+            background: var(--ios-card);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            display: none;
+            z-index: 999;
+        }
+        
+        .mini-player.active {
+            display: block;
+        }
+        
+        .mini-video {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: black;
+        }
+        
+        .mini-info {
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .mini-title {
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+        }
+        
+        .mini-close {
+            background: transparent;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+            padding: 0 5px;
+        }
+        
+        /* Sticker Picker */
+        .sticker-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            padding: 10px;
+        }
+        
+        .sticker-item {
+            aspect-ratio: 1;
+            background: var(--ios-surface);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .sticker-item:active {
+            transform: scale(0.9);
+        }
+        
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: var(--ios-surface);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 24px;
+            font-weight: 600;
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 3000;
+            pointer-events: none;
+        }
+        
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        
+        /* Loading Spinner */
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--ios-surface);
+            border-top-color: var(--ios-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Responsive */
+        @media (min-width: 768px) {
+            .anime-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            .store-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: var(--ios-bg);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: var(--ios-surface);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--ios-light-gray);
+        }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <!-- Splash Screen -->
+    <div id="splash-screen">
+        <div class="hello-text">NanimeX</div>
+        <div class="loading-bar">
+            <div class="loading-progress"></div>
+        </div>
+    </div>
+
+    <!-- Auth Container -->
+    <div class="auth-container" id="auth-container">
+        <div class="auth-header">
+            <h1>NanimeX</h1>
+            <p style="color: var(--ios-gray);">Anime Streaming Platform</p>
+        </div>
+        
+        <div class="auth-tabs">
+            <div class="auth-tab active" onclick="switchAuthTab('user')">User</div>
+            <div class="auth-tab" onclick="switchAuthTab('owner')">Owner</div>
+        </div>
+        
+        <!-- User Auth Form -->
+        <form class="auth-form active" id="user-auth-form" onsubmit="handleAuth(event, 'user')">
+            <div class="input-group">
+                <label>Username</label>
+                <input type="text" class="ios-input" id="user-username" required placeholder="Masukkan username">
+            </div>
+            <div class="input-group">
+                <label>Kata Sandi</label>
+                <input type="password" class="ios-input" id="user-password" required placeholder="Masukkan password">
+            </div>
+            <div class="input-group">
+                <label>Model Perangkat</label>
+                <input type="text" class="ios-input" id="user-device" required placeholder="Contoh: iPhone 15 Pro">
+            </div>
+            <button type="submit" class="ios-button">Masuk / Daftar</button>
+            
+            <div class="divider">atau</div>
+            
+            <button type="button" class="ios-button google" onclick="signInWithGoogle()">
+                <svg class="google-icon" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                Lanjutkan dengan Google
+            </button>
+        </form>
+        
+        <!-- Owner Auth Form -->
+        <form class="auth-form" id="owner-auth-form" onsubmit="handleAuth(event, 'owner')">
+            <div class="input-group">
+                <label>Username Owner</label>
+                <input type="text" class="ios-input" id="owner-username" required placeholder="Username owner">
+            </div>
+            <div class="input-group">
+                <label>Kata Sandi</label>
+                <input type="password" class="ios-input" id="owner-password" required placeholder="Password">
+            </div>
+            <div class="input-group">
+                <label>Model Perangkat</label>
+                <input type="text" class="ios-input" id="owner-device" required placeholder="Model perangkat">
+            </div>
+            <div class="input-group owner-code show" id="owner-code-group">
+                <label>Kode Verifikasi Owner</label>
+                <input type="text" class="ios-input" id="owner-code" placeholder="Masukkan kode (*******)">
+            </div>
+            <button type="submit" class="ios-button">Verifikasi Owner</button>
+        </form>
+    </div>
+
+    <!-- Main App -->
+    <div id="main-app">
+        <!-- Header -->
+        <div class="app-header">
+            <div class="profile-btn" onclick="navigateTo('profile')" id="header-avatar">
+                <span id="header-initial">U</span>
+            </div>
+            <h2 style="font-size: 18px; font-weight: 700;">NanimeX</h2>
+            <div class="search-btn" onclick="navigateTo('search')">🔍</div>
+        </div>
+
+        <!-- Home Page -->
+        <div class="page active" id="page-home">
+            <div class="event-banner" id="event-banner" onclick="showEventDetail()">
+                <div class="event-content">
+                    <div class="event-title" id="event-title">🎉 Event Spesial!</div>
+                    <p style="opacity: 0.9;">Klik untuk detail event</p>
+                </div>
+            </div>
+            
+            <div class="section-title">
+                <span>Anime Terbaru</span>
+                <span class="see-all" onclick="filterAnime('newest')">Lihat Semua</span>
+            </div>
+            <div class="anime-grid" id="newest-anime"></div>
+            
+            <div class="section-title">
+                <span>Rekomendasi</span>
+                <span class="see-all" onclick="filterAnime('recommended')">Lihat Semua</span>
+            </div>
+            <div class="anime-grid" id="recommended-anime"></div>
+            
+            <div class="section-title">
+                <span>Populer</span>
+                <span class="see-all" onclick="filterAnime('popular')">Lihat Semua</span>
+            </div>
+            <div class="anime-grid" id="popular-anime"></div>
+        </div>
+
+        <!-- Search Page -->
+        <div class="page" id="page-search">
+            <div class="search-container">
+                <div class="search-input-wrapper">
+                    <span>🔍</span>
+                    <input type="text" class="search-input" id="search-input" placeholder="Cari anime atau user..." oninput="handleSearch(this.value)">
+                </div>
+                <div class="search-tabs">
+                    <div class="search-tab active" onclick="switchSearchTab('anime')">Anime</div>
+                    <div class="search-tab" onclick="switchSearchTab('users')">Pengguna</div>
+                </div>
+                <div class="search-results" id="search-results"></div>
+            </div>
+        </div>
+
+        <!-- Feed Page -->
+        <div class="page" id="page-feed">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="font-size: 24px; font-weight: 700;">Feed Komunitas</h2>
+                <button class="ios-button" style="width: auto; padding: 10px 20px;" onclick="openPostModal()">+ Posting</button>
+            </div>
+            <div id="feed-container"></div>
+        </div>
+
+        <!-- Profile Page -->
+        <div class="page" id="page-profile">
+            <div class="profile-header">
+                <div class="profile-avatar-large" id="profile-avatar">
+                    <span id="profile-initial" style="font-size: 48px;">U</span>
+                </div>
+                <div class="profile-name">
+                    <span id="profile-username">Username</span>
+                    <span id="profile-badge"></span>
+                </div>
+                <div class="profile-level" id="profile-level">Level 1 - Novice</div>
+                <div class="xp-bar">
+                    <div class="xp-progress" id="xp-bar" style="width: 0%"></div>
+                </div>
+                
+                <div class="bank-balance">
+                    <div class="balance-label">Saldo Coin</div>
+                    <div class="balance-amount" id="profile-balance">Rp 0</div>
+                </div>
+                
+                <div class="profile-stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-watch">0</div>
+                        <div class="stat-label">Ditonton</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-level">1</div>
+                        <div class="stat-label">Level</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-id">#0</div>
+                        <div class="stat-label">User ID</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="history-section">
+                <h3 style="margin-bottom: 15px; font-size: 18px;">Riwayat Menonton</h3>
+                <div class="history-grid" id="watch-history"></div>
+            </div>
+            
+            <div class="history-section">
+                <h3 style="margin-bottom: 15px; font-size: 18px;">Informasi Akun</h3>
+                <div class="settings-group">
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <div class="settings-icon blue">📅</div>
+                            <span class="settings-label">Bergabung</span>
+                        </div>
+                        <span class="settings-value" id="join-date">-</span>
+                    </div>
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <div class="settings-icon purple">📱</div>
+                            <span class="settings-label">Perangkat</span>
+                        </div>
+                        <span class="settings-value" id="device-info">-</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Page -->
+        <div class="page" id="page-settings">
+            <h2 style="font-size: 28px; font-weight: 700; margin-bottom: 25px;">Pengaturan</h2>
+            
+            <div id="owner-panel-section" style="display: none;">
+                <div class="owner-panel">
+                    <div class="owner-title">👑 Panel Owner</div>
+                    <button class="ios-button" onclick="openUploadModal()" style="margin-bottom: 10px;">Upload Anime</button>
+                    <button class="ios-button secondary" onclick="openEventModal()">Buat Event</button>
+                </div>
+            </div>
+            
+            <div class="settings-group">
+                <div class="settings-item" onclick="openEditProfileModal()">
+                    <div class="settings-item-left">
+                        <div class="settings-icon blue">👤</div>
+                        <span class="settings-label">Edit Profil</span>
+                    </div>
+                    <span class="chevron">›</span>
+                </div>
+                <div class="settings-item" onclick="navigateTo('store')">
+                    <div class="settings-item-left">
+                        <div class="settings-icon orange">🛒</div>
+                        <span class="settings-label">Toko</span>
+                    </div>
+                    <span class="chevron">›</span>
+                </div>
+            </div>
+            
+            <div class="settings-group">
+                <div class="settings-item" onclick="showAccountInfo()">
+                    <div class="settings-item-left">
+                        <div class="settings-icon purple">ℹ️</div>
+                        <span class="settings-label">Informasi Akun</span>
+                    </div>
+                    <span class="chevron">›</span>
+                </div>
+                <div class="settings-item" onclick="changePassword()">
+                    <div class="settings-item-left">
+                        <div class="settings-icon green">🔒</div>
+                        <span class="settings-label">Ganti Kata Sandi</span>
+                    </div>
+                    <span class="chevron">›</span>
+                </div>
+            </div>
+            
+            <div class="settings-group">
+                <div class="settings-item" onclick="switchAccount()">
+                    <div class="settings-item-left">
+                        <div class="settings-icon blue">🔄</div>
+                        <span class="settings-label">Ganti Akun</span>
+                    </div>
+                    <span class="chevron">›</span>
+                </div>
+                <div class="settings-item" onclick="deleteAccount()">
+                    <div class="settings-item-left">
+                        <div class="settings-icon red">🗑️</div>
+                        <span class="settings-label" style="color: var(--ios-red)">Hapus Akun</span>
+                    </div>
+                    <span class="chevron">›</span>
+                </div>
+            </div>
+            
+            <button class="ios-button secondary" onclick="logout()" style="margin-top: 30px;">Keluar</button>
+        </div>
+
+        <!-- Store Page -->
+        <div class="page" id="page-store">
+            <h2 style="font-size: 28px; font-weight: 700; margin-bottom: 10px;">Toko</h2>
+            <p style="color: var(--ios-gray); margin-bottom: 25px;">Beli item eksklusif dengan coin</p>
+            
+            <div class="section-title">
+                <span>Border Profil</span>
+            </div>
+            <div class="store-grid" id="store-borders"></div>
+            
+            <div class="section-title" style="margin-top: 25px;">
+                <span>Badge Eksklusif</span>
+            </div>
+            <div class="store-grid" id="store-badges"></div>
+            
+            <div class="section-title" style="margin-top: 25px;">
+                <span>VIP Membership</span>
+            </div>
+            <div class="store-grid" id="store-vip"></div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <a class="nav-item active" onclick="navigateTo('home')">
+                <span class="nav-icon">🏠</span>
+                <span class="nav-label">Beranda</span>
+            </a>
+            <a class="nav-item" onclick="navigateTo('feed')">
+                <span class="nav-icon">📱</span>
+                <span class="nav-label">Feed</span>
+            </a>
+            <a class="nav-item" onclick="navigateTo('profile')">
+                <span class="nav-icon">👤</span>
+                <span class="nav-label">Profil</span>
+            </a>
+            <a class="nav-item" onclick="navigateTo('settings')">
+                <span class="nav-icon">⚙️</span>
+                <span class="nav-label">Pengaturan</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- Modals -->
+    <div class="modal" id="upload-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Upload Anime (Owner)</h3>
+                <button class="modal-close" onclick="closeModal('upload-modal')">×</button>
+            </div>
+            <form class="upload-form" onsubmit="handleUpload(event)">
+                <div class="input-group">
+                    <label>Judul Anime</label>
+                    <input type="text" class="ios-input" id="upload-title" required>
+                </div>
+                <div class="input-group">
+                    <label>Genre (pisah dengan koma)</label>
+                    <input type="text" class="ios-input" id="upload-genre" placeholder="Action, Adventure, Fantasy" required>
+                </div>
+                <div class="input-group">
+                    <label>Studio</label>
+                    <input type="text" class="ios-input" id="upload-studio" required>
+                </div>
+                <div class="input-group">
+                    <label>Sinopsis</label>
+                    <textarea class="ios-input" id="upload-synopsis" rows="3" required></textarea>
+                </div>
+                <div class="input-group">
+                    <label>Poster URL</label>
+                    <input type="url" class="ios-input" id="upload-poster" placeholder="https://example.com/poster.jpg" required>
+                </div>
+                <div class="input-group">
+                    <label>Tag</label>
+                    <select class="ios-input" id="upload-tag">
+                        <option value="newest">Anime Terbaru</option>
+                        <option value="recommended">Rekomendasi</option>
+                        <option value="popular">Populer</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Daftar Episode</label>
+                    <div class="episode-list-editor" id="episode-list">
+                        <div class="episode-input-row">
+                            <input type="number" class="ios-input" placeholder="Ep" style="width: 60px;" min="1">
+                            <input type="url" class="ios-input" placeholder="Link Video MP4" style="flex: 1;">
+                            <button type="button" class="add-episode-btn" onclick="addEpisodeRow()">+</button>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="ios-button">Upload Anime</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="edit-profile-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Edit Profil</h3>
+                <button class="modal-close" onclick="closeModal('edit-profile-modal')">×</button>
+            </div>
+            <form onsubmit="handleEditProfile(event)">
+                <div class="input-group">
+                    <label>Foto Profil (URL)</label>
+                    <input type="url" class="ios-input" id="edit-avatar" placeholder="https://example.com/avatar.jpg">
+                </div>
+                <div class="input-group">
+                    <label>Username</label>
+                    <input type="text" class="ios-input" id="edit-username" readonly>
+                    <small style="color: var(--ios-gray);">Bisa diganti 1x dalam 7 hari</small>
+                </div>
+                <button type="submit" class="ios-button">Simpan Perubahan</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="post-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Buat Postingan</h3>
+                <button class="modal-close" onclick="closeModal('post-modal')">×</button>
+            </div>
+            <form onsubmit="handlePost(event)">
+                <div class="input-group">
+                    <textarea class="ios-input" id="post-content" rows="4" placeholder="Apa yang sedang kamu pikirkan?" required></textarea>
+                </div>
+                <div class="input-group">
+                    <label>Tambah Gambar (URL)</label>
+                    <input type="url" class="ios-input" id="post-image" placeholder="https://example.com/image.jpg">
+                </div>
+                <button type="submit" class="ios-button">Posting</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="sticker-modal">
+        <div class="modal-content" style="max-height: 50vh;">
+            <div class="modal-header">
+                <h3 class="modal-title">Pilih Sticker</h3>
+                <button class="modal-close" onclick="closeModal('sticker-modal')">×</button>
+            </div>
+            <div class="sticker-grid" id="sticker-grid"></div>
+        </div>
+    </div>
+
+    <!-- Mini Player -->
+    <div class="mini-player" id="mini-player">
+        <video class="mini-video" id="mini-video" muted loop></video>
+        <div class="mini-info">
+            <span class="mini-title" id="mini-title">Anime Title</span>
+            <button class="mini-close" onclick="closeMiniPlayer()">×</button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ==================== GLOBAL VARIABLES ====================
+        let currentUser = null;
+        let currentAnime = null;
+        let currentEpisode = null;
+        let miniPlayerActive = false;
+        let xpInterval = null;
+        let watchStartTime = null;
+        let auth = null;
+        let db = null;
+        let storage = null;
+        let googleProvider = null;
+
+        // Owner Codes
+        const OWNER_CODES = ['10029', '10529X'];
+
+        // Badge Configurations
+        const BADGES = {
+            sepuh: { name: 'Sepuh', min: 15, max: 20, class: 'badge-sepuh', price: null },
+            raja: { name: 'Aku Raja', min: 10, max: 15, class: 'badge-raja', price: 500 },
+            pejabat: { name: 'Pejabat', min: 4, max: 10, class: 'badge-pejabat', price: 200 },
+            prince: { name: 'Prince', min: 1, max: 4, class: 'badge-prince', price: null },
+            bronze: { name: 'Bronze', price: 500, class: 'badge-bronze' },
+            silver: { name: 'Silver', price: 1000, class: 'badge-silver' },
+            gold: { name: 'Gold', price: 2000, class: 'badge-gold' },
+            diamond: { name: 'Diamond', price: 5000, class: 'badge-diamond' },
+            master: { name: 'Master', price: 10000, class: 'badge-master' }
+        };
+
+        // Store Items
+        const STORE_ITEMS = {
+            borders: [
+                { id: 'border_gold', name: 'Border Emas', price: 1000, icon: '✨' },
+                { id: 'border_rainbow', name: 'Border RGB', price: 5000, icon: '🌈' },
+                { id: 'border_neon', name: 'Border Neon', price: 3000, icon: '💫' },
+                { id: 'border_ghost', name: 'Border Hantu', price: 2000, icon: '👻' }
+            ],
+            badges: [
+                { id: 'badge_bronze', name: 'Bronze', price: 500, class: 'badge-bronze' },
+                { id: 'badge_silver', name: 'Silver', price: 1000, class: 'badge-silver' },
+                { id: 'badge_master', name: 'Master', price: 200, class: 'badge-master' },
+                { id: 'badge_raja', name: 'Aku Raja', price: 500, class: 'badge-raja' }
+            ],
+            vip: [
+                { id: 'vip_bronze', name: 'VIP Bronze', price: 10000, period: '30 hari' },
+                { id: 'vip_silver', name: 'VIP Silver', price: 25000, period: '30 hari' },
+                { id: 'vip_gold', name: 'VIP Gold', price: 50000, period: '30 hari' },
+                { id: 'vip_diamond', name: 'VIP Diamond', price: 100000, period: '30 hari' },
+                { id: 'vip_master', name: 'VIP Master', price: 200000, period: '30 hari' }
+            ]
+        };
+
+        // ==================== INITIALIZATION ====================
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Wait for Firebase to initialize
+            await waitForFirebase();
+            
+            // Simulate splash screen
+            setTimeout(() => {
+                document.getElementById('splash-screen').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('splash-screen').style.display = 'none';
+                    checkAuth();
+                }, 500);
+            }, 2500);
+
+            // Initialize stickers
+            initStickers();
+        });
+
+        function waitForFirebase() {
+            return new Promise((resolve) => {
+                const check = setInterval(() => {
+                    if (window.firebaseAuth) {
+                        auth = window.firebaseAuth;
+                        db = window.firebaseDb;
+                        storage = window.firebaseStorage;
+                        googleProvider = window.googleProvider;
+                        clearInterval(check);
+                        resolve();
+                    }
+                }, 100);
+            });
+        }
+
+        function checkAuth() {
+            window.firebaseOnAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    // User is signed in with Google
+                    await loadUserFromFirebase(user.uid);
+                } else {
+                    // Check localStorage for manual auth
+                    const savedUser = localStorage.getItem('nanimeX_user');
+                    if (savedUser) {
+                        currentUser = JSON.parse(savedUser);
+                        showMainApp();
+                    } else {
+                        showAuth();
+                    }
+                }
+            });
+        }
+
+        async function loadUserFromFirebase(uid) {
+            try {
+                const userDoc = await window.firebaseGetDoc(window.firebaseDoc(db, 'users', uid));
+                if (userDoc.exists()) {
+                    currentUser = userDoc.data();
+                    currentUser.uid = uid;
+                } else {
+                    // Create new user document
+                    const newUser = {
+                        uid: uid,
+                        username: auth.currentUser.displayName || 'User' + Date.now(),
+                        email: auth.currentUser.email,
+                        avatar: auth.currentUser.photoURL,
+                        type: 'user',
+                        device: navigator.userAgent,
+                        balance: 1000,
+                        level: 1,
+                        xp: 0,
+                        xpNeeded: 100,
+                        watchHistory: [],
+                        inventory: [],
+                        createdAt: new Date().toISOString(),
+                        lastUsernameChange: null,
+                        googleAuth: true
+                    };
+                    
+                    await window.firebaseSetDoc(window.firebaseDoc(db, 'users', uid), newUser);
+                    currentUser = newUser;
+                }
+                
+                localStorage.setItem('nanimeX_user', JSON.stringify(currentUser));
+                showMainApp();
+            } catch (error) {
+                console.error('Error loading user:', error);
+                showToast('Error loading user data');
+            }
+        }
+
+        // ==================== AUTHENTICATION ====================
+        function switchAuthTab(type) {
+            document.querySelectorAll('.auth-tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.auth-form').forEach(form => form.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(type + '-auth-form').classList.add('active');
+        }
+
+        async function handleAuth(event, type) {
+            event.preventDefault();
+            
+            const username = document.getElementById(type + '-username').value;
+            const password = document.getElementById(type + '-password').value;
+            const device = document.getElementById(type + '-device').value;
+            
+            if (type === 'owner') {
+                const code = document.getElementById('owner-code').value;
+                if (!OWNER_CODES.includes(code)) {
+                    showToast('Kode owner salah!');
+                    return;
+                }
+            }
+            
+            try {
+                // Check if user exists in Firestore
+                const usersRef = window.firebaseCollection(db, 'users');
+                const q = window.firebaseQuery(usersRef, window.firebaseWhere('username', '==', username));
+                const querySnapshot = await window.firebaseGetDocs(q);
+                
+                let user = null;
+                querySnapshot.forEach((doc) => {
+                    user = doc.data();
+                    user.uid = doc.id;
+                });
+                
+                if (!user) {
+                    // Create new user
+                    const userId = Date.now().toString();
+                    const newUser = {
+                        uid: userId,
+                        username: username,
+                        password: password, // In production, hash this!
+                        device: device,
+                        type: type,
+                        avatar: null,
+                        balance: type === 'owner' ? 1000000 : 0,
+                        level: 1,
+                        xp: 0,
+                        xpNeeded: 100,
+                        watchHistory: [],
+                        inventory: [],
+                        createdAt: new Date().toISOString(),
+                        lastUsernameChange: null
+                    };
+                    
+                    // Assign exclusive badge for first 20 users
+                    const allUsers = await window.firebaseGetDocs(window.firebaseCollection(db, 'users'));
+                    const userCount = allUsers.size + 1;
+                    newUser.id = userCount;
+                    
+                    if (userCount <= 20) {
+                        newUser.exclusiveBadge = getExclusiveBadge(userCount);
+                    }
+                    
+                    await window.firebaseSetDoc(window.firebaseDoc(db, 'users', userId), newUser);
+                    currentUser = newUser;
+                    showToast('Akun berhasil dibuat!');
+                } else {
+                    if (user.password !== password) {
+                        showToast('Password salah!');
+                        return;
+                    }
+                    currentUser = user;
+                    showToast('Berhasil masuk!');
+                }
+                
+                localStorage.setItem('nanimeX_user', JSON.stringify(currentUser));
+                showMainApp();
+                
+            } catch (error) {
+                console.error('Auth error:', error);
+                showToast('Terjadi kesalahan. Coba lagi.');
+            }
+        }
+
+        function getExclusiveBadge(userId) {
+            if (userId === 1) return 'prince';
+            if (userId <= 4) return 'pejabat';
+            if (userId <= 10) return 'raja';
+            if (userId <= 15) return 'sepuh';
+            if (userId <= 20) return 'sepuh';
+            return null;
+        }
+
+        async function signInWithGoogle() {
+            try {
+                const result = await window.firebaseSignInWithPopup(auth, googleProvider);
+                const user = result.user;
+                showToast('Berhasil login dengan Google!');
+            } catch (error) {
+                console.error('Google sign in error:', error);
+                showToast('Gagal login dengan Google: ' + error.message);
+            }
+        }
+
+        async function logout() {
+            if (confirm('Yakin ingin keluar?')) {
+                try {
+                    await window.firebaseSignOut(auth);
+                } catch (e) {}
+                localStorage.removeItem('nanimeX_user');
+                currentUser = null;
+                location.reload();
+            }
+        }
+
+        // ==================== NAVIGATION ====================
+        function showAuth() {
+            document.getElementById('auth-container').classList.add('active');
+            document.getElementById('main-app').classList.remove('active');
+        }
+
+        function showMainApp() {
+            document.getElementById('auth-container').classList.remove('active');
+            document.getElementById('main-app').classList.add('active');
+            
+            updateProfileUI();
+            loadAnimeData();
+            loadFeed();
+            
+            if (currentUser?.type === 'owner') {
+                document.getElementById('owner-panel-section').style.display = 'block';
+            }
+        }
+
+        function navigateTo(page) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            document.getElementById('page-' + page).classList.add('active');
+            
+            const navItems = document.querySelectorAll('.nav-item');
+            const pageIndex = ['home', 'feed', 'profile', 'settings'].indexOf(page);
+            if (pageIndex !== -1) {
+                navItems[pageIndex].classList.add('active');
+            }
+            
+            if (page === 'profile') updateProfilePage();
+            if (page === 'store') loadStore();
+            if (page === 'feed') loadFeed();
+        }
+
+        // ==================== ANIME DATA ====================
+        async function loadAnimeData() {
+            try {
+                const animeRef = window.firebaseCollection(db, 'anime');
+                const querySnapshot = await window.firebaseGetDocs(animeRef);
+                
+                let animeList = [];
+                querySnapshot.forEach((doc) => {
+                    animeList.push({ id: doc.id, ...doc.data() });
+                });
+                
+                if (animeList.length === 0) {
+                    // Add sample anime
+                    const sampleAnime = [
+                        {
+                            title: 'Attack on Titan',
+                            genre: 'Action, Drama, Fantasy',
+                            studio: 'Wit Studio',
+                            synopsis: 'Umat manusia hidup di balik tembok raksasa untuk melindungi diri dari Titan.',
+                            poster: 'https://cdn.myanimelist.net/images/anime/10/47347.jpg',
+                            tag: 'popular',
+                            episodes: [
+                                { number: 1, url: 'https://www.w3schools.com/html/mov_bbb.mp4' },
+                                { number: 2, url: 'https://www.w3schools.com/html/mov_bbb.mp4' }
+                            ],
+                            views: 15000,
+                            uploadedAt: new Date().toISOString()
+                        },
+                        {
+                            title: 'Demon Slayer',
+                            genre: 'Action, Supernatural',
+                            studio: 'Ufotable',
+                            synopsis: 'Tanjiro menjadi pembasmi iblis setelah keluarganya diserang.',
+                            poster: 'https://cdn.myanimelist.net/images/anime/1286/99889.jpg',
+                            tag: 'newest',
+                            episodes: [
+                                { number: 1, url: 'https://www.w3schools.com/html/mov_bbb.mp4' }
+                            ],
+                            views: 12000,
+                            uploadedAt: new Date().toISOString()
+                        }
+                    ];
+                    
+                    for (const anime of sampleAnime) {
+                        await window.firebaseAddDoc(window.firebaseCollection(db, 'anime'), anime);
+                    }
+                    
+                    // Reload
+                    loadAnimeData();
+                    return;
+                }
+                
+                renderAnimeGrid(animeList);
+            } catch (error) {
+                console.error('Error loading anime:', error);
+                // Fallback to localStorage
+                const localAnime = JSON.parse(localStorage.getItem('nanimeX_anime') || '[]');
+                renderAnimeGrid(localAnime);
+            }
+        }
+
+        function renderAnimeGrid(animeList) {
+            const newest = animeList.filter(a => a.tag === 'newest' || isNewAnime(a.uploadedAt));
+            const recommended = animeList.filter(a => a.tag === 'recommended' || a.views > 10000);
+            const popular = animeList.sort((a, b) => b.views - a.views).slice(0, 6);
+            
+            renderGrid('newest-anime', newest);
+            renderGrid('recommended-anime', recommended);
+            renderGrid('popular-anime', popular);
+        }
+
+        function isNewAnime(uploadedAt) {
+            const daysDiff = (Date.now() - new Date(uploadedAt).getTime()) / (1000 * 60 * 60 * 24);
+            return daysDiff <= 7;
+        }
+
+        function renderGrid(elementId, animeList) {
+            const container = document.getElementById(elementId);
+            if (animeList.length === 0) {
+                container.innerHTML = '<p style="color: var(--ios-gray); grid-column: 1/-1; text-align: center;">Belum ada anime</p>';
+                return;
+            }
+            
+            container.innerHTML = animeList.map(anime => `
+                <div class="anime-card" onclick="openAnimeDetail('${anime.id}')">
+                    <img src="${anime.poster}" class="anime-poster" alt="${anime.title}" onerror="this.src='https://via.placeholder.com/300x400/333/fff?text=No+Image'">
+                    <div class="episode-badge">Ep ${anime.episodes?.length || 0}</div>
+                    <div class="anime-info">
+                        <div class="anime-title">${anime.title}</div>
+                        <div class="anime-meta">${anime.genre?.split(',')[0] || 'Anime'}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function openAnimeDetail(animeId) {
+            try {
+                const animeDoc = await window.firebaseGetDoc(window.firebaseDoc(db, 'anime', animeId));
+                if (!animeDoc.exists()) return;
+                
+                currentAnime = { id: animeDoc.id, ...animeDoc.data() };
+                
+                const detailHTML = `
+                    <div class="page active" id="page-anime-detail" style="padding: 0;">
+                        <div class="anime-detail-header">
+                            <img src="${currentAnime.poster}" class="detail-poster" alt="${currentAnime.title}" onerror="this.src='https://via.placeholder.com/400x600/333/fff?text=No+Image'">
+                            <button onclick="navigateTo('home')" style="position: absolute; top: 20px; left: 20px; background: rgba(0,0,0,0.5); border: none; color: white; width: 40px; height: 40px; border-radius: 50%; font-size: 20px; cursor: pointer; backdrop-filter: blur(10px);">‹</button>
+                        </div>
+                        <div class="detail-content">
+                            <h1 class="detail-title">${currentAnime.title}</h1>
+                            <div class="detail-meta">
+                                <span class="meta-tag">${currentAnime.studio || 'Unknown'}</span>
+                                <span class="meta-tag">${currentAnime.genre || 'Anime'}</span>
+                                <span class="meta-tag">👁 ${formatNumber(currentAnime.views || 0)}</span>
+                            </div>
+                            <p class="detail-synopsis">${currentAnime.synopsis || 'Tidak ada sinopsis'}</p>
+                            
+                            <h3 style="margin-bottom: 15px; font-size: 20px;">Episode</h3>
+                            <div class="episodes-list">
+                                ${currentAnime.episodes?.length > 0 ? currentAnime.episodes.map((ep, idx) => `
+                                    <div class="episode-item" onclick="watchEpisode(${idx})">
+                                        <div>
+                                            <div class="episode-number">Episode ${ep.number}</div>
+                                            <div class="episode-duration">24 menit</div>
+                                        </div>
+                                        <span style="font-size: 20px;">▶</span>
+                                    </div>
+                                `).join('') : '<p style="color: var(--ios-gray);">Belum ada episode</p>'}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                const existingDetail = document.getElementById('page-anime-detail');
+                if (existingDetail) existingDetail.remove();
+                
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = detailHTML;
+                document.getElementById('main-app').insertBefore(tempDiv.firstElementChild, document.querySelector('.bottom-nav'));
+                
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                document.getElementById('page-anime-detail').classList.add('active');
+                document.querySelector('.bottom-nav').style.display = 'none';
+            } catch (error) {
+                console.error('Error opening anime detail:', error);
+                showToast('Gagal memuat detail anime');
+            }
+        }
+
+        async function watchEpisode(episodeIndex) {
+            const episode = currentAnime.episodes[episodeIndex];
+            if (!episode) return;
+            
+            // Update views
+            currentAnime.views = (currentAnime.views || 0) + 1;
+            await window.firebaseUpdateDoc(window.firebaseDoc(db, 'anime', currentAnime.id), {
+                views: currentAnime.views
+            });
+            
+            addToWatchHistory(currentAnime);
+            startXPTimer();
+            
+            const watchHTML = `
+                <div class="page active" id="page-watch" style="padding: 0;">
+                    <div style="padding: 20px;">
+                        <button onclick="closeWatchPage()" style="background: var(--ios-surface); border: none; color: white; padding: 10px 20px; border-radius: 20px; margin-bottom: 20px; cursor: pointer;">‹ Kembali</button>
+                        
+                        <div class="video-container">
+                            <video id="main-video" src="${episode.url}" controls autoplay style="width: 100%; border-radius: 16px;"></video>
+                        </div>
+                        
+                        <h2 style="margin: 20px 0 10px;">${currentAnime.title} - Episode ${episode.number}</h2>
+                        
+                        <div class="comments-section">
+                            <h3 style="margin-bottom: 20px;">Komentar</h3>
+                            <div class="comment-input-area">
+                                <div class="comment-avatar">
+                                    ${currentUser.avatar ? `<img src="${currentUser.avatar}">` : currentUser.username[0].toUpperCase()}
+                                </div>
+                                <div class="comment-input-wrapper">
+                                    <input type="text" class="comment-input" id="comment-text" placeholder="Tambah komentar...">
+                                    <div class="comment-actions">
+                                        <button class="comment-action-btn" onclick="openStickerModal()">😊</button>
+                                        <button class="comment-action-btn" onclick="addComment()">➤</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="comments-list"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            const existingWatch = document.getElementById('page-watch');
+            if (existingWatch) existingWatch.remove();
+            
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = watchHTML;
+            document.getElementById('main-app').insertBefore(tempDiv.firstElementChild, document.querySelector('.bottom-nav'));
+            
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page-watch').classList.add('active');
+            
+            const video = document.getElementById('main-video');
+            video.addEventListener('pause', () => {
+                showMiniPlayer(episode.url, currentAnime.title);
+            });
+            
+            loadComments();
+        }
+
+        function closeWatchPage() {
+            stopXPTimer();
+            const watchPage = document.getElementById('page-watch');
+            if (watchPage) watchPage.remove();
+            document.getElementById('page-anime-detail').classList.add('active');
+            document.querySelector('.bottom-nav').style.display = 'flex';
+            closeMiniPlayer();
+        }
+
+        // ==================== XP & COIN SYSTEM ====================
+        function startXPTimer() {
+            watchStartTime = Date.now();
+            xpInterval = setInterval(async () => {
+                if (currentUser) {
+                    currentUser.xp += 1;
+                    currentUser.balance += 0.5;
+                    
+                    if (currentUser.xp >= currentUser.xpNeeded) {
+                        levelUp();
+                    }
+                    
+                    await saveUserData();
+                    updateProfileUI();
+                }
+            }, 1000);
+        }
+
+        function stopXPTimer() {
+            if (xpInterval) {
+                clearInterval(xpInterval);
+                xpInterval = null;
+            }
+            watchStartTime = null;
+        }
+
+        function levelUp() {
+            currentUser.level++;
+            currentUser.xp = 0;
+            currentUser.xpNeeded = Math.floor(currentUser.xpNeeded * 1.5);
+            showToast(`Level Up! Kamu sekarang Level ${currentUser.level}`);
+        }
+
+        // ==================== COMMENTS SYSTEM ====================
+        async function loadComments() {
+            try {
+                const commentsRef = window.firebaseCollection(db, 'anime', currentAnime.id, 'comments');
+                const q = window.firebaseQuery(commentsRef, window.firebaseOrderBy('createdAt', 'desc'));
+                const querySnapshot = await window.firebaseGetDocs(q);
+                
+                const comments = [];
+                querySnapshot.forEach((doc) => {
+                    comments.push({ id: doc.id, ...doc.data() });
+                });
+                
+                const container = document.getElementById('comments-list');
+                container.innerHTML = comments.map(comment => `
+                    <div class="comment-item">
+                        <div class="comment-avatar">
+                            ${comment.userAvatar ? `<img src="${comment.userAvatar}">` : comment.username[0].toUpperCase()}
+                        </div>
+                        <div class="comment-content">
+                            <div class="comment-header">
+                                <span class="comment-author">${comment.username}</span>
+                                ${getBadgeHTML(comment.userId)}
+                            </div>
+                            <div class="comment-text">${comment.text}</div>
+                            ${comment.image ? `<img src="${comment.image}" class="comment-image">` : ''}
+                            ${comment.sticker ? `<div style="font-size: 32px; margin-top: 5px;">${comment.sticker}</div>` : ''}
+                            <div class="comment-footer">
+                                <span class="comment-like ${comment.liked ? 'liked' : ''}" onclick="toggleLike('${comment.id}')">
+                                    ${comment.liked ? '❤' : '🤍'} ${comment.likes || 0}
+                                </span>
+                                <span class="comment-reply" onclick="replyComment('${comment.id}')">💬 Balas</span>
+                                <span>${formatTime(comment.createdAt?.toDate ? comment.createdAt.toDate() : comment.createdAt)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading comments:', error);
+            }
+        }
+
+        async function addComment() {
+            const text = document.getElementById('comment-text').value;
+            if (!text.trim()) return;
+            
+            try {
+                await window.firebaseAddDoc(window.firebaseCollection(db, 'anime', currentAnime.id, 'comments'), {
+                    userId: currentUser.uid || currentUser.id,
+                    username: currentUser.username,
+                    userAvatar: currentUser.avatar,
+                    text: text,
+                    image: null,
+                    sticker: null,
+                    likes: 0,
+                    liked: false,
+                    createdAt: window.firebaseServerTimestamp()
+                });
+                
+                document.getElementById('comment-text').value = '';
+                loadComments();
+            } catch (error) {
+                console.error('Error adding comment:', error);
+                showToast('Gagal mengirim komentar');
+            }
+        }
+
+        function getBadgeHTML(userId) {
+            // This would need to fetch user data from Firestore
+            // For now, simplified version
+            if (currentUser && (currentUser.uid === userId || currentUser.id === userId) && currentUser.exclusiveBadge) {
+                const badge = BADGES[currentUser.exclusiveBadge];
+                return `<span class="badge-icon badge-preview ${badge.class}">${badge.name}</span>`;
+            }
+            return '';
+        }
+
+        // ==================== PROFILE & STORE ====================
+        function updateProfilePage() {
+            if (!currentUser) return;
+            
+            document.getElementById('profile-username').textContent = currentUser.username;
+            document.getElementById('profile-level').textContent = `Level ${currentUser.level || 1} - ${getLevelTitle(currentUser.level || 1)}`;
+            document.getElementById('profile-balance').textContent = formatRupiah(currentUser.balance || 0);
+            document.getElementById('xp-bar').style.width = `${((currentUser.xp || 0) / (currentUser.xpNeeded || 100)) * 100}%`;
+            document.getElementById('stat-watch').textContent = (currentUser.watchHistory || []).length;
+            document.getElementById('stat-level').textContent = currentUser.level || 1;
+            document.getElementById('stat-id').textContent = '#' + (currentUser.id || '0');
+            document.getElementById('join-date').textContent = formatDate(currentUser.createdAt);
+            document.getElementById('device-info').textContent = currentUser.device || 'Unknown';
+            
+            const badgeHTML = currentUser.exclusiveBadge ? getBadgeHTML(currentUser.uid || currentUser.id) : '';
+            document.getElementById('profile-badge').innerHTML = badgeHTML;
+            
+            if (currentUser.avatar) {
+                document.getElementById('profile-avatar').innerHTML = `<img src="${currentUser.avatar}">`;
+                document.getElementById('header-avatar').innerHTML = `<img src="${currentUser.avatar}">`;
+            } else {
+                document.getElementById('profile-initial').textContent = currentUser.username[0].toUpperCase();
+                document.getElementById('header-initial').textContent = currentUser.username[0].toUpperCase();
+            }
+            
+            const historyContainer = document.getElementById('watch-history');
+            const history = currentUser.watchHistory || [];
+            if (history.length === 0) {
+                historyContainer.innerHTML = '<p style="color: var(--ios-gray); grid-column: 1/-1; text-align: center;">Belum ada riwayat</p>';
+            } else {
+                historyContainer.innerHTML = history.slice(0, 6).map(h => `
+                    <div class="history-item" onclick="openAnimeDetail('${h.animeId}')">
+                        <img src="${h.poster}" alt="${h.title}" onerror="this.src='https://via.placeholder.com/150x200/333/fff?text=No+Image'">
+                        <div class="history-overlay">${h.title}</div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function loadStore() {
+            // Borders
+            document.getElementById('store-borders').innerHTML = STORE_ITEMS.borders.map(item => `
+                <div class="store-item ${(currentUser.inventory || []).includes(item.id) ? 'owned' : ''}" onclick="buyItem('${item.id}', ${item.price})">
+                    <div class="item-icon">${item.icon}</div>
+                    <div class="item-name">${item.name}</div>
+                    <div class="item-price">${formatRupiah(item.price)}</div>
+                    ${(currentUser.inventory || []).includes(item.id) ? '<div class="item-owned">✓ Dimiliki</div>' : ''}
+                </div>
+            `).join('');
+            
+            // Badges
+            document.getElementById('store-badges').innerHTML = STORE_ITEMS.badges.map(item => `
+                <div class="store-item ${(currentUser.inventory || []).includes(item.id) ? 'owned' : ''}" onclick="buyItem('${item.id}', ${item.price})">
+                    <div class="badge-preview ${item.class}" style="margin-bottom: 10px;">${item.name}</div>
+                    <div class="item-name">${item.name}</div>
+                    <div class="item-price">${formatRupiah(item.price)}</div>
+                    ${(currentUser.inventory || []).includes(item.id) ? '<div class="item-owned">✓ Dimiliki</div>' : ''}
+                </div>
+            `).join('');
+            
+            // VIP
+            document.getElementById('store-vip').innerHTML = STORE_ITEMS.vip.map(item => `
+                <div class="store-item vip" onclick="buyItem('${item.id}', ${item.price})">
+                    <div class="item-icon">👑</div>
+                    <div class="item-name">${item.name}</div>
+                    <div class="item-price">${formatRupiah(item.price)}</div>
+                    <div style="font-size: 12px; color: var(--ios-gray);">${item.period}</div>
+                </div>
+            `).join('');
+        }
+
+        async function buyItem(itemId, price) {
+            if ((currentUser.inventory || []).includes(itemId)) {
+                showToast('Item sudah dimiliki!');
+                return;
+            }
+            
+            if ((currentUser.balance || 0) < price) {
+                showToast('Coin tidak cukup!');
+                return;
+            }
+            
+            currentUser.balance -= price;
+            currentUser.inventory = [...(currentUser.inventory || []), itemId];
+            await saveUserData();
+            loadStore();
+            updateProfileUI();
+            showToast('Pembelian berhasil!');
+        }
+
+        // ==================== FEED SYSTEM ====================
+        async function loadFeed() {
+            try {
+                const feedRef = window.firebaseCollection(db, 'feed');
+                const q = window.firebaseQuery(feedRef, window.firebaseOrderBy('createdAt', 'desc'));
+                const querySnapshot = await window.firebaseGetDocs(q);
+                
+                const posts = [];
+                querySnapshot.forEach((doc) => {
+                    posts.push({ id: doc.id, ...doc.data() });
+                });
+                
+                const container = document.getElementById('feed-container');
+                container.innerHTML = posts.length === 0 ? 
+                    '<p style="text-align: center; color: var(--ios-gray); padding: 40px;">Belum ada postingan. Jadilah yang pertama!</p>' :
+                    posts.map(post => `
+                        <div class="feed-item">
+                            <div class="feed-header">
+                                <div class="feed-author">
+                                    <div class="feed-avatar">
+                                        ${post.userAvatar ? `<img src="${post.userAvatar}">` : post.username[0].toUpperCase()}
+                                    </div>
+                                    <div>
+                                        <div class="feed-name">${post.username} ${getBadgeHTML(post.userId)}</div>
+                                        <div class="feed-time">${formatTime(post.createdAt?.toDate ? post.createdAt.toDate() : post.createdAt)}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="feed-content">${post.content}</div>
+                            ${post.image ? `<img src="${post.image}" class="feed-image">` : ''}
+                            <div class="feed-actions">
+                                <span class="feed-action ${post.liked ? 'active' : ''}" onclick="likePost('${post.id}')">
+                                    ${post.liked ? '❤' : '🤍'} ${post.likes || 0}
+                                </span>
+                                <span class="feed-action">💬 ${post.comments || 0}</span>
+                                <span class="feed-action">↗️ Share</span>
+                            </div>
+                        </div>
+                    `).join('');
+            } catch (error) {
+                console.error('Error loading feed:', error);
+            }
+        }
+
+        async function handlePost(event) {
+            event.preventDefault();
+            
+            const content = document.getElementById('post-content').value;
+            const image = document.getElementById('post-image').value;
+            
+            try {
+                await window.firebaseAddDoc(window.firebaseCollection(db, 'feed'), {
+                    userId: currentUser.uid || currentUser.id,
+                    username: currentUser.username,
+                    userAvatar: currentUser.avatar,
+                    content: content,
+                    image: image || null,
+                    likes: 0,
+                    liked: false,
+                    comments: 0,
+                    createdAt: window.firebaseServerTimestamp()
+                });
+                
+                closeModal('post-modal');
+                loadFeed();
+                showToast('Postingan berhasil dibuat!');
+                document.getElementById('post-content').value = '';
+                document.getElementById('post-image').value = '';
+            } catch (error) {
+                console.error('Error creating post:', error);
+                showToast('Gagal membuat postingan');
+            }
+        }
+
+        // ==================== SEARCH ====================
+        async function handleSearch(query) {
+            if (!query.trim()) {
+                document.getElementById('search-results').innerHTML = '';
+                return;
+            }
+            
+            const activeTab = document.querySelector('.search-tab.active').textContent;
+            
+            if (activeTab === 'Anime') {
+                try {
+                    const animeRef = window.firebaseCollection(db, 'anime');
+                    const querySnapshot = await window.firebaseGetDocs(animeRef);
+                    
+                    const animeList = [];
+                    querySnapshot.forEach((doc) => {
+                        const anime = doc.data();
+                        if (anime.title.toLowerCase().includes(query.toLowerCase())) {
+                            animeList.push({ id: doc.id, ...anime });
+                        }
+                    });
+                    
+                    document.getElementById('search-results').innerHTML = animeList.map(anime => `
+                        <div class="result-item" onclick="openAnimeDetail('${anime.id}')">
+                            <img src="${anime.poster}" class="result-image" onerror="this.src='https://via.placeholder.com/80x100/333/fff?text=No+Image'">
+                            <div class="result-info">
+                                <div class="result-title">${anime.title}</div>
+                                <div class="result-meta">${anime.genre || 'Anime'} • ${anime.episodes?.length || 0} Episode</div>
+                            </div>
+                        </div>
+                    `).join('');
+                } catch (error) {
+                    console.error('Error searching anime:', error);
+                }
+            } else {
+                // Search users
+                try {
+                    const usersRef = window.firebaseCollection(db, 'users');
+                    const querySnapshot = await window.firebaseGetDocs(usersRef);
+                    
+                    const users = [];
+                    querySnapshot.forEach((doc) => {
+                        const user = doc.data();
+                        if (user.username.toLowerCase().includes(query.toLowerCase()) && 
+                            (user.uid !== currentUser.uid && user.id !== currentUser.id)) {
+                            users.push({ id: doc.id, ...user });
+                        }
+                    });
+                    
+                    document.getElementById('search-results').innerHTML = users.map(user => `
+                        <div class="result-item" onclick="viewUserProfile('${user.id}')">
+                            <div class="result-image" style="display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); font-size: 32px;">
+                                ${user.username[0].toUpperCase()}
+                            </div>
+                            <div class="result-info">
+                                <div class="result-title">${user.username} ${user.exclusiveBadge ? getBadgeHTML(user.id) : ''}</div>
+                                <div class="result-meta">Level ${user.level || 1} • ${user.type || 'User'}</div>
+                            </div>
+                        </div>
+                    `).join('');
+                } catch (error) {
+                    console.error('Error searching users:', error);
+                }
+            }
+        }
+
+        function switchSearchTab(type) {
+            document.querySelectorAll('.search-tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('search-input').value = '';
+            document.getElementById('search-results').innerHTML = '';
+        }
+
+        // ==================== OWNER FEATURES ====================
+        async function handleUpload(event) {
+            event.preventDefault();
+            
+            const title = document.getElementById('upload-title').value;
+            const genre = document.getElementById('upload-genre').value;
+            const studio = document.getElementById('upload-studio').value;
+            const synopsis = document.getElementById('upload-synopsis').value;
+            const poster = document.getElementById('upload-poster').value;
+            const tag = document.getElementById('upload-tag').value;
+            
+            const episodes = [];
+            document.querySelectorAll('.episode-input-row').forEach(row => {
+                const num = row.querySelector('input[type="number"]').value;
+                const url = row.querySelector('input[type="url"]').value;
+                if (num && url) {
+                    episodes.push({ number: parseInt(num), url: url });
+                }
+            });
+            
+            try {
+                await window.firebaseAddDoc(window.firebaseCollection(db, 'anime'), {
+                    title,
+                    genre,
+                    studio,
+                    synopsis,
+                    poster,
+                    tag,
+                    episodes,
+                    views: 0,
+                    uploadedAt: new Date().toISOString()
+                });
+                
+                closeModal('upload-modal');
+                loadAnimeData();
+                showToast('Anime berhasil diupload!');
+                event.target.reset();
+            } catch (error) {
+                console.error('Error uploading anime:', error);
+                showToast('Gagal mengupload anime');
+            }
+        }
+
+        function addEpisodeRow() {
+            const container = document.getElementById('episode-list');
+            const newRow = document.createElement('div');
+            newRow.className = 'episode-input-row';
+            newRow.innerHTML = `
+                <input type="number" class="ios-input" placeholder="Ep" style="width: 60px;" min="1">
+                <input type="url" class="ios-input" placeholder="Link Video MP4" style="flex: 1;">
+                <button type="button" class="add-episode-btn" onclick="this.parentElement.remove()" style="background: var(--ios-red);">×</button>
+            `;
+            container.appendChild(newRow);
+        }
+
+        // ==================== UTILITY FUNCTIONS ====================
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function formatRupiah(amount) {
+            return 'Rp ' + Math.floor(amount || 0).toLocaleString('id-ID');
+        }
+
+        function formatNumber(num) {
+            if (num >= 1000000) return (num/1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num/1000).toFixed(1) + 'K';
+            return num;
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return '-';
+            return new Date(dateString).toLocaleDateString('id-ID', { 
+                year: 'numeric', month: 'long', day: 'numeric' 
+            });
+        }
+
+        function formatTime(date) {
+            if (!date) return 'Baru saja';
+            const now = new Date();
+            const past = new Date(date);
+            const diff = (now - past) / 1000;
+            
+            if (diff < 60) return 'Baru saja';
+            if (diff < 3600) return Math.floor(diff/60) + ' menit lalu';
+            if (diff < 86400) return Math.floor(diff/3600) + ' jam lalu';
+            return Math.floor(diff/86400) + ' hari lalu';
+        }
+
+        function getLevelTitle(level) {
+            const titles = ['Novice', 'Beginner', 'Amateur', 'Intermediate', 'Advanced', 'Expert', 'Master', 'Legend', 'Mythic', 'God'];
+            return titles[Math.min((level || 1) - 1, titles.length - 1)] || 'Unknown';
+        }
+
+        async function saveUserData() {
+            localStorage.setItem('nanimeX_user', JSON.stringify(currentUser));
+            
+            try {
+                if (currentUser.uid) {
+                    await window.firebaseUpdateDoc(window.firebaseDoc(db, 'users', currentUser.uid), {
+                        balance: currentUser.balance,
+                        level: currentUser.level,
+                        xp: currentUser.xp,
+                        xpNeeded: currentUser.xpNeeded,
+                        watchHistory: currentUser.watchHistory,
+                        inventory: currentUser.inventory,
+                        lastUsernameChange: currentUser.lastUsernameChange
+                    });
+                }
+            } catch (error) {
+                console.error('Error saving user data:', error);
+            }
+        }
+
+        async function addToWatchHistory(anime) {
+            const existing = (currentUser.watchHistory || []).find(h => h.animeId === anime.id);
+            if (!existing) {
+                currentUser.watchHistory = [{
+                    animeId: anime.id,
+                    title: anime.title,
+                    poster: anime.poster,
+                    watchedAt: new Date().toISOString()
+                }, ...(currentUser.watchHistory || [])];
+                await saveUserData();
+            }
+        }
+
+        function updateProfileUI() {
+            if (currentUser) {
+                document.getElementById('header-initial').textContent = currentUser.username[0].toUpperCase();
+                if (currentUser.avatar) {
+                    document.getElementById('header-avatar').innerHTML = `<img src="${currentUser.avatar}">`;
+                }
+            }
+        }
+
+        // ==================== MODAL FUNCTIONS ====================
+        function openModal(id) {
+            document.getElementById(id).classList.add('active');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        function openUploadModal() { openModal('upload-modal'); }
+        function openEditProfileModal() { 
+            document.getElementById('edit-username').value = currentUser.username;
+            document.getElementById('edit-avatar').value = currentUser.avatar || '';
+            openModal('edit-profile-modal'); 
+        }
+        function openPostModal() { openModal('post-modal'); }
+        function openStickerModal() { openModal('sticker-modal'); }
+
+        async function handleEditProfile(event) {
+            event.preventDefault();
+            const avatar = document.getElementById('edit-avatar').value;
+            currentUser.avatar = avatar || null;
+            await saveUserData();
+            updateProfilePage();
+            closeModal('edit-profile-modal');
+            showToast('Profil diperbarui!');
+        }
+
+        function initStickers() {
+            const stickers = ['😀', '😂', '🥰', '😎', '🤔', '👍', '❤', '🔥', '🎉', '👏', '😭', '😡', '🤡', '💀', '👻', '🤖'];
+            document.getElementById('sticker-grid').innerHTML = stickers.map(s => `
+                <div class="sticker-item" onclick="addSticker('${s}')">${s}</div>
+            `).join('');
+        }
+
+        async function addSticker(sticker) {
+            try {
+                await window.firebaseAddDoc(window.firebaseCollection(db, 'anime', currentAnime.id, 'comments'), {
+                    userId: currentUser.uid || currentUser.id,
+                    username: currentUser.username,
+                    userAvatar: currentUser.avatar,
+                    text: '',
+                    sticker: sticker,
+                    likes: 0,
+                    liked: false,
+                    createdAt: window.firebaseServerTimestamp()
+                });
+                closeModal('sticker-modal');
+                loadComments();
+            } catch (error) {
+                console.error('Error adding sticker:', error);
+            }
+        }
+
+        // ==================== MINI PLAYER ====================
+        function showMiniPlayer(videoUrl, title) {
+            const miniPlayer = document.getElementById('mini-player');
+            const miniVideo = document.getElementById('mini-video');
+            document.getElementById('mini-title').textContent = title;
+            miniVideo.src = videoUrl;
+            miniPlayer.classList.add('active');
+            miniVideo.play();
+            miniPlayerActive = true;
+        }
+
+        function closeMiniPlayer() {
+            const miniPlayer = document.getElementById('mini-player');
+            const miniVideo = document.getElementById('mini-video');
+            miniVideo.pause();
+            miniPlayer.classList.remove('active');
+            miniPlayerActive = false;
+        }
+
+        // ==================== OTHER FUNCTIONS ====================
+        function switchAccount() {
+            logout();
+        }
+
+        async function deleteAccount() {
+            if (confirm('Yakin ingin menghapus akun? Tindakan ini tidak bisa dibatalkan!')) {
+                try {
+                    if (currentUser.uid) {
+                        await window.firebaseUpdateDoc(window.firebaseDoc(db, 'users', currentUser.uid), {
+                            deleted: true,
+                            deletedAt: new Date().toISOString()
+                        });
+                    }
+                } catch (e) {}
+                localStorage.removeItem('nanimeX_user');
+                showToast('Akun dihapus');
+                setTimeout(() => location.reload(), 1000);
+            }
+        }
+
+        function changePassword() {
+            const newPass = prompt('Masukkan password baru:');
+            if (newPass) {
+                currentUser.password = newPass;
+                saveUserData();
+                showToast('Password berhasil diubah!');
+            }
+        }
+
+        function showAccountInfo() {
+            alert(`Username: ${currentUser.username}\nID: #${currentUser.id || '0'}\nTipe: ${currentUser.type || 'User'}\nBergabung: ${formatDate(currentUser.createdAt)}`);
+        }
+
+        async function showEventDetail() {
+            try {
+                const eventsRef = window.firebaseCollection(db, 'events');
+                const querySnapshot = await window.firebaseGetDocs(eventsRef);
+                
+                if (!querySnapshot.empty) {
+                    const event = querySnapshot.docs[0].data();
+                    alert('Event: ' + event.title + '\n\n' + event.description);
+                } else {
+                    alert('Tidak ada event aktif saat ini.');
+                }
+            } catch (error) {
+                alert('Tidak ada event aktif saat ini.');
+            }
+        }
+
+        async function openEventModal() {
+            const title = prompt('Judul Event:');
+            if (!title) return;
+            const desc = prompt('Deskripsi Event:');
+            if (desc) {
+                try {
+                    await window.firebaseAddDoc(window.firebaseCollection(db, 'events'), {
+                        title,
+                        description: desc,
+                        createdAt: window.firebaseServerTimestamp()
+                    });
+                    document.getElementById('event-title').textContent = title;
+                    showToast('Event berhasil dibuat!');
+                } catch (error) {
+                    showToast('Gagal membuat event');
+                }
+            }
+        }
+
+        function filterAnime(type) {
+            showToast('Filter: ' + type);
+        }
+
+        function viewUserProfile(userId) {
+            showToast('Lihat profil user #' + userId);
+        }
+
+        async function toggleLike(commentId) {
+            showToast('Like toggled');
+        }
+
+        function replyComment(commentId) {
+            const text = prompt('Balas komentar:');
+            if (text) {
+                showToast('Balasan dikirim!');
+            }
+        }
+
+        async function likePost(postId) {
+            try {
+                const postRef = window.firebaseDoc(db, 'feed', postId);
+                const postDoc = await window.firebaseGetDoc(postRef);
+                if (postDoc.exists()) {
+                    const data = postDoc.data();
+                    await window.firebaseUpdateDoc(postRef, {
+                        likes: (data.likes || 0) + 1
+                    });
+                    loadFeed();
+                }
+            } catch (error) {
+                console.error('Error liking post:', error);
+            }
+        }
+
+        // Initialize
+        window.addEventListener('beforeunload', () => {
+            stopXPTimer();
+        });
+    </script>
+</body>
+</html>
